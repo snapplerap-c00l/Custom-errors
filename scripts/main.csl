@@ -1,0 +1,176 @@
+import "core:ao"
+
+// Game wide systems
+ao_before_scene_load :: proc() {
+    // Called before the scene is loaded (economy registration etc...)
+}
+
+ao_start :: proc() {
+
+}
+
+ao_update :: proc(dt: float) {
+
+}
+
+ao_late_update :: proc(dt: float) {
+
+}
+
+// Per player state
+Player :: class : Player_Base {
+    kick_message: string;
+    kick_done: bool;
+
+    ao_start :: method() {
+        // Basically on awake/join
+        kick_message = "";
+        kick_done = false;
+    }
+
+    ao_update :: method(dt: float) {
+        // Every frame
+    }
+
+    ao_late_update :: method(dt: float) {
+        // After physics runs, all UI must be rendered from here
+        if is_local_or_server() && !kick_done {
+            draw_kick_message_window(this);
+        }
+    }
+
+    ao_end :: method() {
+        // On destroy
+    }
+
+    ao_can_use_ability :: method(ability: Ability_Base) -> bool {
+        // Global ability callback for example don't allow use when dead
+        return true;
+    }
+
+    ao_can_use_interactable :: method(interactable: Interactable) -> bool {
+        // Global interactable callback
+        return true;
+    }
+
+    ao_on_state_sync :: method() {
+        // Called on the client after applying a state sync from the server
+        // Use this to override things for the local player only like name colors or lighting for example
+    }
+}
+
+append_kick_message :: proc(player: Player, text: string) {
+    if player.kick_message.count >= 80 return;
+    player.kick_message = format_string("%0%", {player.kick_message, text});
+}
+
+backspace_kick_message :: proc(player: Player) {
+    if player.kick_message.count <= 0 return;
+    player.kick_message = string_substring(player.kick_message, 0, player.kick_message.count - 1);
+}
+
+draw_kick_message_window :: proc(player: Player) {
+    first_row: [10]string = {"Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"};
+    second_row: [9]string = {"A", "S", "D", "F", "G", "H", "J", "K", "L"};
+    third_row: [7]string = {"Z", "X", "C", "V", "B", "N", "M"};
+
+    first_handles: [10]UIK.Interact_Handle;
+    second_handles: [9]UIK.Interact_Handle;
+    third_handles: [7]UIK.Interact_Handle;
+
+    UIK.begin(UIK.modal(UIK.rect_window(), 20));
+
+    shell := UIK.panel_modal(.BLUE_WITH_FOOTER);
+    shell.padding = v4{18, 18, 18, 18};
+    shell.gap = 10;
+    UIK.panel_begin(shell);
+
+    title_desc := UIK.title_area_desc("Write Kick Message", .SIMPLE, false);
+    UIK.title_area(title_desc);
+
+    display := UIK.panel_interior(.INSET);
+    display.width = UIK.flex(1);
+    display.height = UIK.pixels(120);
+    display.padding = v4{12, 16, 12, 16};
+    UIK.panel_begin(display);
+
+    shown_message := player.kick_message;
+    if shown_message.count == 0 {
+        shown_message = "Press letters to write your kick message";
+    }
+
+    message_text := UIK.text_body();
+    UIK.text(shown_message, message_text);
+
+    UIK.panel_end();
+
+    first_panel := UIK.layout_row(UIK.flex(1), UIK.pixels(62), 6);
+    UIK.panel_begin(first_panel);
+    for i: 0..first_row.count - 1 {
+        desc := UIK.widget_desc_button_auto_default(.BUTTON_BASIC_GREY);
+        desc.panel.width = UIK.flex(1);
+        desc.panel.height = UIK.pixels(62);
+        first_handles[i] = UIK.button(format_string("kick_row_1_%", {i}), first_row[i], desc);
+    }
+    UIK.panel_end();
+
+    second_panel := UIK.layout_row(UIK.flex(1), UIK.pixels(62), 6);
+    UIK.panel_begin(second_panel);
+    for i: 0..second_row.count - 1 {
+        desc := UIK.widget_desc_button_auto_default(.BUTTON_BASIC_GREY);
+        desc.panel.width = UIK.flex(1);
+        desc.panel.height = UIK.pixels(62);
+        second_handles[i] = UIK.button(format_string("kick_row_2_%", {i}), second_row[i], desc);
+    }
+    UIK.panel_end();
+
+    third_panel := UIK.layout_row(UIK.flex(1), UIK.pixels(62), 6);
+    UIK.panel_begin(third_panel);
+    for i: 0..third_row.count - 1 {
+        desc := UIK.widget_desc_button_auto_default(.BUTTON_BASIC_GREY);
+        desc.panel.width = UIK.flex(1);
+        desc.panel.height = UIK.pixels(62);
+        third_handles[i] = UIK.button(format_string("kick_row_3_%", {i}), third_row[i], desc);
+    }
+    UIK.panel_end();
+
+    control_row := UIK.layout_row(UIK.flex(1), UIK.pixels(72), 8);
+    UIK.panel_begin(control_row);
+
+    space_desc := UIK.widget_desc_button_auto_default(.BUTTON_BASIC_GREY);
+    space_desc.panel.width = UIK.flex(2);
+    space_desc.panel.height = UIK.pixels(72);
+    space_handle := UIK.button("kick_space", "Space", space_desc);
+
+    back_desc := UIK.widget_desc_button_auto_default(.BUTTON_BASIC_RED);
+    back_desc.panel.width = UIK.flex(1);
+    back_desc.panel.height = UIK.pixels(72);
+    back_handle := UIK.button("kick_backspace", "Back", back_desc);
+
+    done_desc := UIK.widget_desc_button_auto_default(.BUTTON_BASIC_GREEN);
+    done_desc.panel.width = UIK.flex(1);
+    done_desc.panel.height = UIK.pixels(72);
+    done_handle := UIK.button("kick_done", "Done", done_desc);
+
+    UIK.panel_end();
+    UIK.panel_end();
+    UIK.end();
+
+    for i: 0..first_row.count - 1 {
+        if UIK.clicked(first_handles[i]) append_kick_message(player, first_row[i]);
+    }
+    for i: 0..second_row.count - 1 {
+        if UIK.clicked(second_handles[i]) append_kick_message(player, second_row[i]);
+    }
+    for i: 0..third_row.count - 1 {
+        if UIK.clicked(third_handles[i]) append_kick_message(player, third_row[i]);
+    }
+
+    if UIK.clicked(space_handle) append_kick_message(player, " ");
+    if UIK.clicked(back_handle) backspace_kick_message(player);
+
+    if UIK.clicked(done_handle) {
+        player.kick_done = true;
+        Server.kick_player(player, player.kick_message);
+    }
+}

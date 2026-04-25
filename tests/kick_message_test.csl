@@ -1,0 +1,9 @@
+test_kick_message_composer_buttons :: proc() {
+    Test.wait_seconds(0.5);
+    Test.click_button("kick_row_1_0");
+    Test.click_button("kick_row_2_0");
+    Test.click_button("kick_space");
+    Test.click_button("kick_backspace");
+    Test.screenshot("kick_message_composer");
+    Test.assert_player_near("player remains in place while composing", {0, 0}, 2.0);
+}
