@@ -1,0 +1,14 @@
+test_kick_message_buttons :: proc() {
+    Test.wait_seconds(0.5);
+
+    Test.click_button("kick_row_1_0");
+    Test.click_button("kick_space");
+    Test.click_button("kick_row_2_0");
+    Test.click_button("kick_backspace");
+    Test.click_button("kick_row_3_8");
+
+    Test.assert_var_str("button keyboard edits message", "g_latest_kick_message", "Q ?");
+    Test.screenshot("kick_message_ui");
+
+    Test.click_button("kick_done");
+}
